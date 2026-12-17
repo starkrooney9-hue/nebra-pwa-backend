@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "change-me-in-production"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080
     DATABASE_URL: str = "sqlite:///./nebra.db"
-    ALLOWED_ORIGINS: str = ALLOWED_ORIGINS: str = "https://nebra-pwa.vercel.app"
+    ALLOWED_ORIGINS: str = "https://nebra-pwa.vercel.app"
     MAX_UPLOAD_BYTES: int = 26214400
     UPLOAD_DIR: str = "./uploads"
 

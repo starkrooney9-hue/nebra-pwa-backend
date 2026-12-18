@@ -27,9 +27,8 @@ async def chat(
         if dedupe_key in _seen_requests:
             return _seen_requests[dedupe_key]
 
-                text = (getattr(payload, "content", None) or getattr(payload, "message", None) or "").strip()
+   text = (getattr(payload, "content", None) or getattr(payload, "message", None) or "").strip()
 
-    text = (raw_message or "").strip()
 
     attachment: UploadedFile | None = None
     if payload.attachment_id:

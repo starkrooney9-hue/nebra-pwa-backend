@@ -72,9 +72,19 @@ async def chat(
         conversation_id=conv.id,
         role="user",
         content=text or f"[Attached: {attachment.original_name}]",
-        attachment_id=attachment.id if attachment else None,
-        status="sent",
-    )
+        # Before (causes TypeError)
+msg = Message(
+    conversation_id=conversation.id,
+    role="user",
+    content=payload.content,
+    attachment_id=payload.attachment_id,
+)
+    user_msg = Message(
+    conversation_id=conv.id,
+    role="user",
+    content=text or f"[Attached: {attachment.original_name}]",
+    status="sent",
+)
     if save_history:
         db.add(user_msg)
         db.flush()

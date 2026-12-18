@@ -67,18 +67,6 @@ async def chat(
         .all()
     )
     history = [{"role": m.role, "content": m.content} for m in history_rows]
-
-    user_msg = Message(
-        conversation_id=conv.id,
-        role="user",
-        content=text or f"[Attached: {attachment.original_name}]",
-        # Before (causes TypeError)
-msg = Message(
-    conversation_id=conversation.id,
-    role="user",
-    content=payload.content,
-    attachment_id=payload.attachment_id,
-)
     user_msg = Message(
     conversation_id=conv.id,
     role="user",

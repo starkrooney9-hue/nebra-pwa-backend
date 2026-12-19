@@ -2,8 +2,8 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import secrets
+import os
 from typing import Optional
-
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
@@ -51,6 +51,17 @@ def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
+        if os.getenv("GUEST_CHAT_MODE", "").lower() == "true" and (
+        credentials is None or not credentials.credentials
+    ):
+        guest = db.query(User).filter(User.email == "guest@nebra.local").first()
+        if guest is None:
+            guest = User(email="guest@nebra.local")
+            db.add(guest)
+            db.commit()
+            db.refresh(guest)
+        return guest
+
     if credentials is None or not credentials.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

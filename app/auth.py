@@ -51,14 +51,14 @@ def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-            if os.getenv("GUEST_CHAT_MODE", "").lower() == "true":
-        guest = db.query(User).filter(User.email == "guest@nebra.local").first()
-        if guest is None:
-            guest = User(email="guest@nebra.local", password_hash=hash_password("guest-local-dev-only"), display_name="Guest")
-            db.add(guest)
-            db.commit()
-            db.refresh(guest)
-        return guest
+    if os.getenv("GUEST_CHAT_MODE", "").lower() == "true":
+     guest = db.query(User).filter(User.email == "guest@nebra.local").first()
+     if guest is None:
+         guest = User(email="guest@nebra.local", password_hash=hash_password("guest-local-dev-only"), display_name="Guest")
+         db.add(guest)
+         db.commit()
+         db.refresh(guest)
+     return guest
 
 
 

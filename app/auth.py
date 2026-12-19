@@ -51,9 +51,7 @@ def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-        guest_mode = os.getenv("GUEST_CHAT_MODE", "").lower() == "true"
-    no_creds = credentials is None or not credentials.credentials
-    if guest_mode and no_creds:
+    if os.getenv("GUEST_CHAT_MODE", "").lower() == "true" and (credentials is None or not credentials.credentials):
         guest = db.query(User).filter(User.email == "guest@nebra.local").first()
         if guest is None:
             guest = User(email="guest@nebra.local")
@@ -61,6 +59,7 @@ def get_current_user(
             db.commit()
             db.refresh(guest)
         return guest
+
     
 
     if credentials is None or not credentials.credentials:

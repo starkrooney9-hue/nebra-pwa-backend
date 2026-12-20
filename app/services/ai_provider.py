@@ -37,20 +37,18 @@ class AIProviderService:
                 if not reply:
                     raise RuntimeError("NebraHF 200 missing reply")
                 return str(reply)
-                        if not settings.AI_API_KEY:
-            if attachment_context:
-                return (
-                    f"Attached context processed: {attachment_context}\n"
-                    f"Configure AI_API_KEY in .env for full responses."
-                )
-            return (
-                f"NEBRA backend received: \"{user_message}\"\n"
-                f"Add AI_API_KEY to your backend environment to enable live AI replies."
-            )
+                if not settings.AI_API_KEY:
+                    if attachment_context:
+                        return (
+                            f"Attached context processed: {attachment_context}\n"
+                            f"Configure AI_API_KEY in .env for full responses."
+                        )
+                    return (
+                        f"NEBRA backend received: \"{user_message}\"\n"
+                        f"Add AI_API_KEY to your backend environment to enable live AI replies."
+                    )
+ 
 
-        system_prompt = f"You are NEBRA, a concise, accurate, and {ai_tone} AI assistant."
-        if attachment_context:
-            system_prompt += f"\n\nAttached file context:\n{attachment_context}"
 
         messages: list[dict] = [{"role": "system", "content": system_prompt}]
         for turn in history[-12:]:

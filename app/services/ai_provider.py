@@ -18,10 +18,10 @@ class AIProviderService:
         attachment_context: str | None = None,
         ai_tone: str = "helpful",
     ) -> str:
-if settings.NEBRA_BRAIN_URL:
-headers = {}
-if settings.NEBRA_BRAIN_API_KEY:
-headers["Authorization"] = f"Bearer {settings.NEBRA_BRAIN_API_KEY}"
+        if settings.NEBRA_BRAIN_URL:
+            headers = {}
+            if settings.NEBRA_BRAIN_API_KEY:
+                headers["Authorization"] = f"Bearer {settings.NEBRA_BRAIN_API_KEY}"
 
             url = settings.NEBRA_BRAIN_URL.rstrip("/") + "/api/chat"
             async with httpx.AsyncClient(timeout=45.0) as client:
@@ -37,6 +37,7 @@ headers["Authorization"] = f"Bearer {settings.NEBRA_BRAIN_API_KEY}"
                 if not reply:
                     raise RuntimeError("NebraHF 200 missing reply")
                 return str(reply)
+
 
 
 

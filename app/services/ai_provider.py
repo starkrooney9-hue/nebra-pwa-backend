@@ -43,15 +43,15 @@ return str(reply)
 
 
 if not settings.AI_API_KEY:
-if attachment_context:
-    return (
-            f"Attached context processed ({len(attachment_context)} chars). "
-            f"Configure AI_API_KEY in .env to enable live model reasoning for: \"{user_message}\""
-    )
-    return (
-        f"NEBRA backend received: \"{user_message}\". "
-        f"Add AI_API_KEY to your backend environment variables to connect a live LLM provider."
-    )
+    if attachment_context:
+        return (
+                f"Attached context processed ({len(attachment_context)} chars). "
+                f"Configure AI_API_KEY in .env to enable live model reasoning for: \"{user_message}\""
+        )
+        return (
+            f"NEBRA backend received: \"{user_message}\". "
+            f"Add AI_API_KEY to your backend environment variables to connect a live LLM provider."
+        )
 
         system_prompt = f"You are NEBRA, a concise, accurate, and {ai_tone} AI assistant."
         if attachment_context:

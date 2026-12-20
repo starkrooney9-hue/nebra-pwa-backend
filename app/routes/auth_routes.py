@@ -38,6 +38,7 @@ def _normalize_phone(raw: str | None) -> str | None:
         raise HTTPException(status_code=400, detail="Invalid phone number format.")
     return digits_plus
 
+@router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     email = _normalize_email(payload.email)
     phone = _normalize_phone(payload.phone)

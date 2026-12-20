@@ -5,6 +5,8 @@ from app.config import get_settings
 
 settings = get_settings()
 database_url = settings.DATABASE_URL
+if database_url.startswith("postgres://"):
+    database_url = "postgresql://" + database_url.removeprefix("postgres://")
 
 connect_args = {}
 if database_url.startswith("sqlite"):

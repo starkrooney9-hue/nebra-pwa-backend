@@ -15,7 +15,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Email is already registered.")
     user = User(
         email=email,
-        display_name=payload.display_name.strip() or "NEBRA User",
+        display_name=(payload.display_name or "").strip() or "NEBRA User",
         password_hash=hash_password(payload.password),
     )
     db.add(user)

@@ -12,9 +12,17 @@ settings = get_settings()
 Base.metadata.create_all(bind=engine)
 if engine.dialect.name == "postgresql":
     with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE users ALTER COLUMN email DROP NOT NULL"))
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR"))
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()"))
         conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone ON users (phone)"))
+        conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS theme VARCHAR DEFAULT 'dark'"))
+        conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS language VARCHAR DEFAULT 'en'"))
+        conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS voice_name VARCHAR DEFAULT 'alloy'"))
+        conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS speech_speed DOUBLE PRECISION DEFAULT 1.0"))
+        conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS ai_tone VARCHAR DEFAULT 'helpful'"))
 
 app = FastAPI(title=settings.APP_NAME)
 

@@ -39,7 +39,7 @@ class AIProviderService:
     if not reply:
         raise RuntimeError(f"NebraHF 200 missing reply key from {url}: {list(data.keys())}")
 
-return str(reply)
+        return str(reply)
 
 
 if not settings.AI_API_KEY:

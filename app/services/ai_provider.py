@@ -20,24 +20,24 @@ class AIProviderService:
     ) -> str:
         if settings.NEBRA_BRAIN_URL:
             headers = {}
-if settings.NEBRA_BRAIN_API_KEY:
+        if settings.NEBRA_BRAIN_API_KEY:
     headers["Authorization"] = f"Bearer {settings.NEBRA_BRAIN_API_KEY}"
 
-url = settings.NEBRA_BRAIN_URL.rstrip("/") + "/api/chat"
-async with httpx.AsyncClient(timeout=45.0) as client:
-    resp = await client.post(
-        url,
+        url = settings.NEBRA_BRAIN_URL.rstrip("/") + "/api/chat"
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            resp = await client.post(
+                url,
         json={"message": user_message, "history": history, "context": attachment_context},
         headers=headers,
     )
 
-if resp.status_code != 200:
-    raise RuntimeError(f"NebraHF error {resp.status_code} from {url}: {resp.text[:300]}")
+    if resp.status_code != 200:
+        raise RuntimeError(f"NebraHF error {resp.status_code} from {url}: {resp.text[:300]}")
 
-data = resp.json()
-reply = data.get("reply") or data.get("response") or data.get("message")
-if not reply:
-    raise RuntimeError(f"NebraHF 200 missing reply key from {url}: {list(data.keys())}")
+    data = resp.json()
+    reply = data.get("reply") or data.get("response") or data.get("message")
+    if not reply:
+        raise RuntimeError(f"NebraHF 200 missing reply key from {url}: {list(data.keys())}")
 
 return str(reply)
 

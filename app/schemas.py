@@ -3,13 +3,15 @@ from pydantic import BaseModel
 
 
 class RegisterRequest(BaseModel):
-    email: str
+    email: Optional[str] = None
+    phone: Optional[str] = None
     password: str
     display_name: Optional[str] = None
 
 
 class LoginRequest(BaseModel):
-    email: str
+    email: Optional[str] = None
+    phone: Optional[str] = None
     password: str
 
 

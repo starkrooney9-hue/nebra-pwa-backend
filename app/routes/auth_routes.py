@@ -9,12 +9,46 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
+
+def _normalize_email(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    cleaned = raw.strip().lower()
+    return cleaned or None
+
+def _normalize_phone(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    digits_plus = re.sub(r"[\s\-().]", "", raw.strip())
+    if not digits_plus:
+        return None
+    if digits_plus.startswith("00"):
+        digits_plus = "+" + digits_plus[2:]
+    if not digits_plus.startswith("+"):
+        if digits_plus.startswith("256"):
+            digits_plus = "+" + digits_plus
+        elif digits_plus.startswith("0") and len(digits_plus) == 10:
+            digits_plus = "+256" + digits_plus[1:]
+        elif len(digits_plus) == 9:
+            digits_plus = "+256" + digits_plus
+        else:
+            digits_plus = "+" + digits_plus
+    if not re.fullmatch(r"\+[1-9][0-9]{7,14}", digits_plus):
+        raise HTTPException(status_code=400, detail="Invalid phone number format.")
+    return digits_plus
+
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
-    email = payload.email.strip().lower()
-    if db.query(User).filter(User.email == email).first():
+    email = _normalize_email(payload.email)
+    phone = _normalize_phone(payload.phone)
+    if not email and not phone:
+        raise HTTPException(status_code=400, detail="Provide an email or phone number.")
+    if email and db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=400, detail="Email is already registered.")
+    if phone and db.query(User).filter(User.phone == phone).first():
+        raise HTTPException(status_code=400, detail="Phone number is already registered.")
     user = User(
         email=email,
+        phone=phone,
         display_name=(payload.display_name or "").strip() or "NEBRA User",
         password_hash=hash_password(payload.password),
     )
@@ -26,20 +60,27 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     return {
         "access_token": create_access_token(user.id),
         "token_type": "bearer",
-        "user": {"id": user.id, "email": user.email, "display_name": user.display_name},
+        "user": {"id": user.id, "email": user.email, "phone": user.phone, "display_name": user.display_name},
     }
 
 
 @router.post("/login")
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    email = payload.email.strip().lower()
-    user = db.query(User).filter(User.email == email).first()
+    email = _normalize_email(payload.email)
+    phone = _normalize_phone(payload.phone)
+    if not email and not phone:
+        raise HTTPException(status_code=400, detail="Provide an email or phone number.")
+    query = db.query(User)
+    if phone:
+        user = query.filter(User.phone == phone).first()
+    else:
+        user = query.filter(User.email == email).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     return {
         "access_token": create_access_token(user.id),
         "token_type": "bearer",
-        "user": {"id": user.id, "email": user.email, "display_name": user.display_name},
+        "user": {"id": user.id, "email": user.email, "phone": user.phone, "display_name": user.display_name},
     }
 
 

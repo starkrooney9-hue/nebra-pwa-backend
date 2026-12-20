@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.auth import create_access_token, get_current_user, hash_password, verify_password
 from app.database import get_db
 from app.models import User, UserPreference
-from app.schemas import LoginRequest, ProfileUpdateRequest, RegisterRequest
+from app.schemas import LoginRequest, ProfileUpdateRequest, RegisterRequest, ResetPasswordRequest
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -71,3 +71,16 @@ def delete_account(current_user: User = Depends(get_current_user), db: Session =
     db.delete(current_user)
     db.commit()
     return {"status": "deleted"}
+
+
+@router.post("/reset-password")
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    if len(payload.new_password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found.")
+    user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    return {"status": "password_reset", "email": user.email}

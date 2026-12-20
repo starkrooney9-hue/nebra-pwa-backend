@@ -54,3 +54,9 @@ class PreferencesUpdateRequest(BaseModel):
     ai_tone: Optional[str] = None
     notifications_enabled: Optional[bool] = None
     save_history: Optional[bool] = None
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    new_password: str
+    reset_code: Optional[str] = None

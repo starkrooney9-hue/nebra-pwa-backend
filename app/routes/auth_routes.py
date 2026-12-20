@@ -9,7 +9,6 @@ from app.schemas import LoginRequest, ProfileUpdateRequest, RegisterRequest, Res
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-@router.post("/register", status_code=status.HTTP_201_CREATED)
 
 def _normalize_email(raw: str | None) -> str | None:
     if raw is None:

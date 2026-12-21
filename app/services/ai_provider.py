@@ -70,10 +70,11 @@ class AIProviderService:
                 else settings.AI_TEXT_MODEL
             )
             response = await client.post(
-                "https://api.openai.com/v1/chat/completions",
+                "https://openrouter.ai/api/v1/chat/completions",
                 headers={
                     "Authorization": f"Bearer {settings.AI_API_KEY}",
                     "Content-Type": "application/json",
+                    "HTTP-Referer": "https://nebra.app",
                 },
                 json={
                     "model": model,

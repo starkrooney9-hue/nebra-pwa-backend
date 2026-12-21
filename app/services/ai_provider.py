@@ -48,8 +48,9 @@ class AIProviderService:
                         f"Add AI_API_KEY to your backend environment to enable live AI replies."
                     )
  
-
-
+    system_prompt = (
+        f"You are Nebra, a helpful AI assistant. Respond in a {ai_tone} tone."
+    )
         messages: list[dict] = [{"role": "system", "content": system_prompt}]
         for turn in history[-12:]:
             messages.append({"role": turn["role"], "content": turn["content"]})

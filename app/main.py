@@ -47,3 +47,6 @@ app.include_router(conversation_routes.router)
 app.include_router(file_routes.router)
 app.include_router(voice_routes.router)
 app.include_router(user_routes.router)
+from app import legal_routes
+app.include_router(legal_routes.router)
+legal_routes.seed_legal_documents()

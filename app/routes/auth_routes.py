@@ -126,3 +126,130 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     user.password_hash = hash_password(payload.new_password)
     db.commit()
     return {"status": "password_reset", "email": user.email}
+
+from datetime import datetime, timedelta, timezone
+import os
+import secrets
+from pydantic import BaseModel, EmailStr
+from sqlalchemy import text
+import httpx
+
+OTP_TTL_MINUTES = 10
+
+
+class SendOTPRequest(BaseModel):
+    email: EmailStr
+
+
+class VerifyOTPRequest(BaseModel):
+    email: EmailStr
+    otp_code: str
+
+
+def _send_otp_email(to_email: str, code: str) -> None:
+    api_key = os.getenv("RESEND_API_KEY")
+    from_email = os.getenv("OTP_FROM_EMAIL", "Nebra <noreply@nebra.app>")
+    if not api_key:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Email provider is not configured",
+        )
+
+    resp = httpx.post(
+        "https://api.resend.com/emails",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "from": from_email,
+            "to": [to_email],
+            "subject": "Your Nebra verification code",
+            "text": f"Your verification code is {code}. It expires in {OTP_TTL_MINUTES} minutes.",
+        },
+        timeout=15.0,
+    )
+    if resp.status_code >= 400:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to send verification email",
+        )
+
+
+@router.post("/send-otp")
+def send_otp(payload: SendOTPRequest, db: Session = Depends(get_db)):
+    email = _normalize_email(payload.email)
+    if not email:
+        raise HTTPException(status_code=400, detail="Provide a valid email.")
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=OTP_TTL_MINUTES)
+
+    db.execute(
+        text("""
+            INSERT INTO email_verifications (email, otp_code, expires_at, created_at)
+            VALUES (:email, :otp_code, :expires_at, NOW())
+            ON CONFLICT (email) DO UPDATE SET
+                otp_code = EXCLUDED.otp_code,
+                expires_at = EXCLUDED.expires_at,
+                created_at = NOW()
+        """),
+        {"email": email, "otp_code": code, "expires_at": expires_at},
+    )
+    db.commit()
+
+    _send_otp_email(email, code)
+    return {"status": "sent", "expires_in_seconds": OTP_TTL_MINUTES * 60}
+
+
+@router.post("/verify-otp")
+def verify_otp(payload: VerifyOTPRequest, db: Session = Depends(get_db)):
+    email = _normalize_email(payload.email)
+    code = payload.otp_code.strip()
+    if not email:
+        raise HTTPException(status_code=400, detail="Provide a valid email.")
+
+    row = db.execute(
+        text("""
+            SELECT otp_code, expires_at
+            FROM email_verifications
+            WHERE email = :email
+        """),
+        {"email": email},
+    ).mappings().first()
+
+    if not row:
+        raise HTTPException(status_code=400, detail="Invalid or expired code")
+
+    expires_at = row["expires_at"]
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+    if datetime.now(timezone.utc) > expires_at:
+        db.execute(text("DELETE FROM email_verifications WHERE email = :email"), {"email": email})
+        db.commit()
+        raise HTTPException(status_code=400, detail="Verification code has expired")
+
+    if not secrets.compare_digest(row["otp_code"], code):
+        raise HTTPException(status_code=400, detail="Invalid or expired code")
+
+    db.execute(text("DELETE FROM email_verifications WHERE email = :email"), {"email": email})
+
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        user = User(email=email, password_hash=hash_password(secrets.token_urlsafe(24)))
+        db.add(user)
+
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "access_token": create_access_token(user.id),
+        "token_type": "bearer",
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "phone": user.phone,
+            "display_name": user.display_name,
+        },
+    }

@@ -23,6 +23,14 @@ if engine.dialect.name == "postgresql":
         conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS voice_name VARCHAR DEFAULT 'alloy'"))
         conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS speech_speed DOUBLE PRECISION DEFAULT 1.0"))
         conn.execute(text("ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS ai_tone VARCHAR DEFAULT 'helpful'"))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS email_verifications (
+                email VARCHAR(255) PRIMARY KEY,
+                otp_code VARCHAR(6) NOT NULL,
+                expires_at TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ DEFAULT NOW()
+            )
+        """))
 
 app = FastAPI(title=settings.APP_NAME)
 

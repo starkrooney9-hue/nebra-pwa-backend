@@ -276,3 +276,10 @@ ON CONFLICT (doc_key) DO UPDATE SET
     version = EXCLUDED.version,
     body_html = EXCLUDED.body_html,
     updated_at = NOW();
+
+CREATE TABLE IF NOT EXISTS email_verifications (
+    email VARCHAR(255) PRIMARY KEY,
+    otp_code VARCHAR(6) NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);

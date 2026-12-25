@@ -253,3 +253,119 @@ def verify_otp(payload: VerifyOTPRequest, db: Session = Depends(get_db)):
             "display_name": user.display_name,
         },
     }
+
+
+class SendPhoneOTPRequest(BaseModel):
+    phone: str
+
+
+class VerifyPhoneOTPRequest(BaseModel):
+    phone: str
+    otp_code: str
+
+
+def _send_otp_sms(to_phone: str, code: str) -> None:
+    import os
+    username = os.getenv("AT_USERNAME", "").strip()
+    api_key = os.getenv("AT_API_KEY", "").strip()
+    if not username or not api_key:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="SMS service is not configured.",
+        )
+
+    payload = {
+        "username": username,
+        "to": to_phone,
+        "message": f"Your Nebra verification code is {code}. It expires in {OTP_TTL_MINUTES} minutes.",
+    }
+    sender_id = os.getenv("AT_SENDER_ID", "").strip()
+    if sender_id:
+        payload["from"] = sender_id
+
+    resp = httpx.post(
+        "https://api.africastalking.com/version1/messaging",
+        headers={"apiKey": api_key, "Accept": "application/json"},
+        data=payload,
+        timeout=15.0,
+    )
+    if resp.status_code >= 400:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to send verification SMS",
+        )
+
+
+@router.post("/send-phone-otp")
+def send_phone_otp(payload: SendPhoneOTPRequest, db: Session = Depends(get_db)):
+    phone = _normalize_phone(payload.phone)
+    if not phone:
+        raise HTTPException(status_code=400, detail="Provide a valid phone number.")
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=OTP_TTL_MINUTES)
+
+    db.execute(
+        text("""
+            INSERT INTO phone_verifications (phone, otp_code, expires_at, created_at)
+            VALUES (:phone, :otp_code, :expires_at, NOW())
+            ON CONFLICT (phone) DO UPDATE SET
+                otp_code = EXCLUDED.otp_code,
+                expires_at = EXCLUDED.expires_at,
+                created_at = NOW()
+        """),
+        {"phone": phone, "otp_code": code, "expires_at": expires_at},
+    )
+    db.commit()
+
+    _send_otp_sms(phone, code)
+    return {"status": "sent", "expires_in_seconds": OTP_TTL_MINUTES * 60}
+
+
+@router.post("/verify-phone-otp")
+def verify_phone_otp(payload: VerifyPhoneOTPRequest, db: Session = Depends(get_db)):
+    phone = _normalize_phone(payload.phone)
+    code = payload.otp_code.strip()
+    if not phone:
+        raise HTTPException(status_code=400, detail="Provide a valid phone number.")
+
+    row = db.execute(
+        text("SELECT otp_code, expires_at FROM phone_verifications WHERE phone = :phone"),
+        {"phone": phone},
+    ).mappings().first()
+
+    if not row:
+        raise HTTPException(status_code=400, detail="Invalid or expired code")
+
+    expires_at = row["expires_at"]
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+    if datetime.now(timezone.utc) > expires_at:
+        db.execute(text("DELETE FROM phone_verifications WHERE phone = :phone"), {"phone": phone})
+        db.commit()
+        raise HTTPException(status_code=400, detail="Verification code has expired")
+
+    if not secrets.compare_digest(row["otp_code"], code):
+        raise HTTPException(status_code=400, detail="Invalid or expired code")
+
+    db.execute(text("DELETE FROM phone_verifications WHERE phone = :phone"), {"phone": phone})
+
+    user = db.query(User).filter(User.phone == phone).first()
+    if not user:
+        user = User(phone=phone, password_hash=hash_password(secrets.token_urlsafe(24)))
+        db.add(user)
+
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "access_token": create_access_token(user.id),
+        "token_type": "bearer",
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "phone": user.phone,
+            "display_name": user.display_name,
+        },
+    }

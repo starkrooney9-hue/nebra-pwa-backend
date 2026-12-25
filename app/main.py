@@ -31,6 +31,14 @@ if engine.dialect.name == "postgresql":
                 created_at TIMESTAMPTZ DEFAULT NOW()
             )
         """))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS phone_verifications (
+                phone VARCHAR(32) PRIMARY KEY,
+                otp_code VARCHAR(6) NOT NULL,
+                expires_at TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ DEFAULT NOW()
+            )
+        """))
 
 app = FastAPI(title=settings.APP_NAME)
 
